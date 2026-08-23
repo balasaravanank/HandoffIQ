@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HandoffIQ</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --font:'Be Vietnam Pro',-apple-system,BlinkMacSystemFont,sans-serif;
+  --mono:'SF Mono','Cascadia Code',Consolas,monospace;
+  --bg:#F8F9FB;--surface:#FFFFFF;--surface-2:#F3F4F6;
+  --border:#E5E7EB;--text:#111827;--text-mid:#374151;
+  --text-muted:#6B7280;--text-light:#9CA3AF;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.04);
+  --shadow-md:0 4px 16px rgba(0,0,0,0.08);
+  --shadow-lg:0 12px 40px rgba(0,0,0,0.14);
+  --radius:14px;--radius-sm:10px;
+  --confidence:#6366F1;--sentiment:#0D9488;--loop:#D97706;
+  --drift:#7C3AED;--escalation:#DB2777;--stake:#DC2626;
+  --accent:#4F46E5;--accent-light:#EEF2FF;
+  --success:#059669;--success-light:#ECFDF5;
+  --danger:#DC2626;--danger-light:#FEF2F2;
+}
+
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);overflow:hidden}
+
+/* Header */
+header{position:fixed;top:0;left:0;right:0;height:56px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 28px;z-index:100}
+.header-left{display:flex;align-items:center;gap:10px}
+.logo{width:30px;height:30px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center}
+.logo svg{width:16px;height:16px}
+.header-title{font-weight:700;font-size:15px;letter-spacing:-0.4px}
+.header-center{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted)}
+
+/* Scenario Tabs */
+.scenario-tabs{display:flex;gap:4px;padding:3px;background:var(--surface-2);border-radius:8px}
+.scenario-tab{
+  padding:5px 12px;border:none;border-radius:6px;
+  font-family:var(--font);font-size:11px;font-weight:500;
+  color:var(--text-muted);background:transparent;
+  cursor:pointer;transition:all 0.15s;white-space:nowrap;
+}
+.scenario-tab:hover{color:var(--text)}
+.scenario-tab.active{background:var(--surface);color:var(--text);font-weight:600;box-shadow:var(--shadow-sm)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--text-light);transition:background 0.3s}
+.status-dot.monitoring{background:var(--success);animation:blink 2s infinite}
+.status-dot.triggered{background:var(--danger);animation:blink 0.4s infinite}
+.status-dot.resolved{background:var(--success);animation:none}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.btn-start{padding:8px 18px;background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer;transition:all 0.15s;position:relative}
+.btn-start:hover{background:#4338CA}
+.btn-start:disabled{opacity:0.5;cursor:not-allowed}
+
+.progress-bar{position:fixed;top:55px;left:0;right:0;height:2px;background:var(--surface-2);z-index:101}
+.progress-fill{height:100%;background:var(--accent);width:0%;transition:width 0.5s ease}
+.progress-fill.danger{background:var(--danger)}
+
+/* Start Prompt */
+.start-prompt{
+  position:fixed;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  z-index:600;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;gap:16px;
+  opacity:0;transition:opacity 0.5s ease;
+}
+.start-prompt.show{opacity:1}
+.start-prompt-text{
+  font-size:15px;font-weight:600;color:var(--text);
+  text-align:center;line-height:1.5;
+}
+.start-prompt-keys{
+  display:flex;gap:10px;align-items:center;
+}
+.start-prompt-key{
+  padding:8px 16px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:8px;
+  font-size:13px;font-weight:600;
+  color:var(--text);
+  box-shadow:var(--shadow-md);
+  animation:promptPulse 2s ease-in-out infinite;
+}
+.start-prompt-or{font-size:12px;color:var(--text-light)}
+@keyframes promptPulse{0%,100%{transform:translateY(0);box-shadow:var(--shadow-md)}50%{transform:translateY(-3px);box-shadow:var(--shadow-lg)}}
+
+/* Layout */
+main{position:fixed;top:58px;left:0;right:0;bottom:44px;display:grid;grid-template-columns:36% 64%;background:var(--bg)}
+
+/* Chat */
+.chat-panel{background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.chat-header{padding:14px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0}
+.avatar{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0}
+.avatar.customer{background:#DBEAFE;color:#1D4ED8}
+.chat-info h3{font-size:13px;font-weight:600}
+.chat-info span{font-size:11px;color:var(--text-muted)}
+.chat-badge{margin-left:auto;font-size:10px;font-weight:600;padding:3px 8px;border-radius:10px;background:#FEE2E2;color:#991B1B}
+
+.chat-messages{flex:1;min-height:0;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.message{display:flex;gap:8px;max-width:90%;animation:slideIn 0.3s ease;flex-shrink:0}
+.message.customer{align-self:flex-start}
+.message.agent{align-self:flex-end;flex-direction:row-reverse}
+.message.human-agent{align-self:flex-end;flex-direction:row-reverse}
+.msg-avatar{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0;margin-top:2px}
+.message.customer .msg-avatar{background:#DBEAFE;color:#1D4ED8}
+.message.agent .msg-avatar{background:#EDE9FE;color:#6D28D9}
+.message.human-agent .msg-avatar{background:#D1FAE5;color:#065F46}
+.msg-bubble{padding:10px 14px;border-radius:14px;font-size:13px;line-height:1.6}
+.message.customer .msg-bubble{background:var(--surface-2)}
+.message.agent .msg-bubble{background:var(--accent-light);color:#312E81}
+.message.human-agent .msg-bubble{background:var(--success-light);color:#065F46}
+@keyframes slideIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+.typing{display:flex;gap:4px;padding:12px 16px;background:var(--surface-2);border-radius:14px;width:fit-content;flex-shrink:0;align-self:flex-start}
+.typing.right{align-self:flex-end;background:var(--accent-light)}
+.typing span{width:5px;height:5px;border-radius:50%;background:var(--text-light);animation:bounce 1.2s infinite}
+.typing span:nth-child(2){animation-delay:0.15s}
+.typing span:nth-child(3){animation-delay:0.3s}
+@keyframes bounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-4px)}}
+
+.divider{display:flex;align-items:center;gap:10px;padding:6px 0;animation:slideIn 0.3s ease;flex-shrink:0}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+.divider span{font-size:10px;font-weight:600;color:var(--success);white-space:nowrap}
+
+/* Intel */
+.intel-panel{min-height:0;overflow-y:auto;padding:18px 22px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 22px;box-shadow:var(--shadow-sm);flex-shrink:0}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-muted)}
+.turn-badge{font-size:11px;font-weight:600;padding:3px 10px;border-radius:8px;background:var(--accent-light);color:var(--accent)}
+
+.gauges{display:flex;flex-direction:column;gap:10px}
+.gauge-row{display:grid;grid-template-columns:110px 1fr 42px;align-items:center;gap:12px}
+.gauge-name{font-size:12px;font-weight:500;display:flex;align-items:center;gap:6px}
+.gauge-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.gauge-track{height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden}
+.gauge-fill{height:100%;border-radius:3px;width:0%;transition:width 0.6s cubic-bezier(0.4,0,0.2,1)}
+.gauge-val{font-size:11px;font-weight:700;font-family:var(--mono);color:var(--text-muted);text-align:right;transition:color 0.3s}
+.gauge-row.hot .gauge-val{color:var(--danger);font-weight:800}
+.gauge-row.hot .gauge-track{box-shadow:0 0 8px rgba(220,38,38,0.2);transition:box-shadow 0.3s}
+.gauge-row.hot .gauge-name{font-weight:700;color:var(--text)}
+
+.composite{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.composite-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.composite-label{font-size:13px;font-weight:600}
+.composite-score{font-size:15px;font-weight:700;font-family:var(--mono);color:var(--accent);transition:color 0.3s}
+.composite-score.danger{color:var(--danger)}
+.composite-track{height:9px;background:var(--surface-2);border-radius:5px;position:relative}
+.composite-fill{height:100%;border-radius:5px;background:var(--accent);width:0%;transition:width 0.6s cubic-bezier(0.4,0,0.2,1),background 0.3s}
+.composite-fill.danger{background:var(--danger)}
+.threshold{position:absolute;top:-4px;bottom:-4px;left:70%;width:2px;background:var(--danger);border-radius:1px;opacity:0.5}
+.threshold-text{position:absolute;top:-18px;left:70%;transform:translateX(-50%);font-size:10px;color:var(--danger);font-weight:600;opacity:0.7}
+
+.trigger-card{display:none;animation:reveal 0.4s ease}
+.trigger-card.show{display:block}
+.trigger-title{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.trigger-title h4{font-size:14px;font-weight:700;color:var(--danger)}
+.trigger-signals{display:flex;flex-direction:column;gap:6px}
+.sig-row{display:flex;align-items:center;gap:10px;font-size:12px}
+.sig-name{font-weight:500;min-width:110px}
+.sig-val{font-family:var(--mono);font-weight:700;font-size:11px}
+.trigger-math{margin-top:10px;padding:8px 12px;background:var(--danger-light);border-radius:8px;font-family:var(--mono);font-size:11px;color:var(--danger);line-height:1.6;white-space:pre-wrap}
+
+.routing-card{display:none;animation:reveal 0.4s ease}
+.routing-card.show{display:block}
+.route-list{display:flex;flex-direction:column;gap:10px}
+.route-item{padding:12px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);transition:all 0.3s;opacity:0.5}
+.route-item.selected{border-color:var(--success);background:var(--success-light);opacity:1;box-shadow:0 2px 8px rgba(5,150,105,0.1)}
+.route-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.route-left{display:flex;align-items:center;gap:10px}
+.route-tag{font-size:9px;font-weight:700;padding:3px 6px;border-radius:4px;text-transform:uppercase}
+.route-tag.human{background:#DBEAFE;color:#1E40AF}
+.route-tag.agent{background:#EDE9FE;color:#5B21B6}
+.route-name{font-size:13px;font-weight:600}
+.route-right{display:flex;align-items:center;gap:8px}
+.route-score{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--text-muted)}
+.route-item.selected .route-score{color:var(--success)}
+.route-check{width:20px;height:20px;border-radius:50%;background:var(--success);display:flex;align-items:center;justify-content:center}
+.route-check svg{width:12px;height:12px}
+.route-bar-track{height:4px;background:var(--surface-2);border-radius:2px;overflow:hidden}
+.route-bar-fill{height:100%;border-radius:2px;background:var(--border);transition:width 0.6s ease}
+.route-item.selected .route-bar-fill{background:var(--success)}
+.route-reason{margin-top:12px;font-size:12px;color:var(--text-muted);padding:10px 14px;background:var(--surface-2);border-radius:8px;line-height:1.6}
+.route-reason strong{color:var(--text);font-weight:600}
+
+.packet-card{display:none;animation:reveal 0.4s ease}
+.packet-card.show{display:block}
+.packet-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+.token-tags{display:flex;gap:8px}
+.token-tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px}
+.token-tag.good{background:#D1FAE5;color:#065F46}
+.token-tag.bad{background:#FEE2E2;color:#991B1B;text-decoration:line-through;opacity:0.7}
+.compare-btn{font-size:11px;font-weight:600;padding:5px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:7px;cursor:pointer;font-family:var(--font);transition:all 0.15s}
+.compare-btn:hover{border-color:var(--accent);color:var(--accent)}
+.compare-btn.on{background:var(--accent-light);border-color:var(--accent);color:var(--accent)}
+.packet-fields{display:flex;flex-direction:column}
+.pfield{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--surface-2);opacity:0;animation:fieldSlide 0.3s ease forwards}
+.pfield:last-child{border-bottom:none}
+.pfield-label{font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.3px;padding-top:2px}
+.pfield-value{font-size:13px;line-height:1.55;color:var(--text)}
+.pfield-value.mono{font-family:var(--mono);font-size:12px}
+.attempt{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:4px}
+.attempt-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.attempt-dot.ok{background:var(--success)}
+.attempt-dot.fail{background:var(--danger)}
+@keyframes fieldSlide{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+.raw-block{display:none;margin-top:12px;padding:12px;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;max-height:180px;overflow-y:auto;font-family:var(--mono);font-size:10px;line-height:1.8;color:#7F1D1D;white-space:pre-wrap}
+.raw-block.show{display:block}
+
+.voice-card{display:none;animation:reveal 0.4s ease}
+.voice-card.show{display:block}
+.voice-top{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.voice-icon{width:34px;height:34px;background:var(--accent-light);border-radius:50%;display:flex;align-items:center;justify-content:center}
+.voice-info h5{font-size:13px;font-weight:600}
+.voice-info span{font-size:11px;color:var(--text-muted)}
+.waveform{display:flex;align-items:center;justify-content:center;gap:2px;height:30px;margin-bottom:12px}
+.wbar{width:2.5px;height:4px;background:var(--accent);border-radius:2px;opacity:0.3}
+.waveform.on .wbar{animation:wv 0.7s ease-in-out infinite;opacity:0.8}
+@keyframes wv{0%,100%{height:4px}50%{height:var(--h)}}
+.voice-transcript{font-size:13.5px;line-height:1.7;color:var(--text);border-left:3px solid var(--accent);padding-left:14px;min-height:50px}
+.voice-time{margin-top:10px;font-size:11px;color:var(--text-muted);font-weight:600}
+@keyframes reveal{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+/* Timeline */
+.timeline{position:fixed;bottom:0;left:0;right:0;height:44px;background:var(--surface);border-top:1px solid var(--border);display:flex;align-items:center;padding:0 28px;gap:16px}
+.tl-label{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.4px}
+.tl-track{flex:1;position:relative;height:20px;display:flex;align-items:center}
+.tl-line{position:absolute;left:0;right:0;height:2px;background:var(--border)}
+.tl-dot{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--border);border:2px solid var(--surface);transform:translateX(-50%);transition:all 0.3s;z-index:1}
+.tl-dot.done{background:var(--accent);opacity:0.4}
+.tl-dot.active{background:var(--accent);transform:translateX(-50%) scale(1.4);opacity:1}
+.tl-dot.trig{background:var(--danger)}
+.tl-dot.trig.active{box-shadow:0 0 0 4px rgba(220,38,38,0.12)}
+.tl-keys{font-size:10px;color:var(--text-light);display:flex;gap:10px}
+.kbd{padding:2px 5px;background:var(--surface-2);border:1px solid var(--border);border-radius:3px;font-family:var(--mono);font-size:9px}
+
+/* Overlay */
+.overlay{position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.3s ease}
+.overlay.show{opacity:1;pointer-events:auto}
+.overlay-bg{position:absolute;inset:0;background:rgba(17,24,39,0.18);backdrop-filter:blur(3px)}
+
+.insight-card{
+  position:relative;background:var(--surface);border:1px solid var(--border);
+  border-radius:20px;padding:36px 40px 30px;
+  max-width:500px;width:92%;box-shadow:var(--shadow-lg);
+  transform:translateY(14px) scale(0.96);
+  transition:transform 0.4s cubic-bezier(0.16,1,0.3,1);
+}
+.overlay.show .insight-card{transform:translateY(0) scale(1)}
+
+.insight-stripe{display:none}
+
+.insight-top{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+.insight-icon{display:none}
+
+.insight-header{}
+.insight-tag{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;display:inline-block;padding:3px 10px;border-radius:5px;margin-bottom:8px;background:var(--surface-2);color:var(--text-muted)}
+.insight-title{font-size:17px;font-weight:700;color:var(--text);line-height:1.4}
+
+.insight-body{font-size:14px;line-height:1.8;color:var(--text-mid);margin-bottom:24px}
+
+.insight-footer{display:flex;align-items:center;justify-content:space-between}
+.insight-step{font-size:11px;color:var(--text-light);font-weight:500}
+.insight-dots{display:flex;gap:4px}
+.insight-dots span{width:6px;height:6px;border-radius:50%;background:var(--border)}
+.insight-dots span.on{background:var(--text)}
+.insight-dots span.past{background:var(--text);opacity:0.25}
+
+.insight-btn{
+  padding:9px 20px;background:var(--text);color:#fff;
+  border:none;border-radius:8px;font-family:var(--font);
+  font-size:12px;font-weight:600;cursor:pointer;
+  transition:all 0.15s;display:flex;align-items:center;gap:5px;
+}
+.insight-btn:hover{opacity:0.85}
+.insight-btn svg{width:12px;height:12px}
+
+/* Flash */
+.flash{position:fixed;inset:0;pointer-events:none;z-index:200;opacity:0}
+.flash.fire{animation:flashAnim 0.7s ease}
+@keyframes flashAnim{0%{opacity:0;background:rgba(220,38,38,0.06)}35%{opacity:1;background:rgba(220,38,38,0.06)}100%{opacity:0}}
+
+/* Mobile Responsive */
+@media(max-width:900px){
+  main{grid-template-columns:1fr;grid-template-rows:45% 55%}
+  .chat-panel{border-right:none;border-bottom:1px solid var(--border)}
+  .intel-panel{padding:14px 16px}
+  .card{padding:14px 16px}
+  .gauge-row{grid-template-columns:90px 1fr 36px;gap:8px}
+  .gauge-name{font-size:11px}
+  .insight-card{padding:24px 24px 22px;max-width:92%;border-radius:16px}
+  .insight-title{font-size:15px}
+  .insight-body{font-size:13px}
+  .packet-top{flex-direction:column;align-items:flex-start}
+  .timeline{padding:0 16px}
+  .tl-keys{display:none}
+  header{padding:0 16px}
+  .header-center{display:none}
+  .scenario-tabs{display:none}
+}
+
+@media(max-width:600px){
+  main{grid-template-rows:40% 60%}
+  .chat-header{padding:10px 14px}
+  .chat-messages{padding:12px 10px;gap:10px}
+  .msg-bubble{font-size:12px;padding:8px 12px}
+  .intel-panel{padding:10px 12px;gap:10px}
+  .card{padding:12px 14px;border-radius:10px}
+  .gauges{gap:7px}
+  .gauge-row{grid-template-columns:80px 1fr 32px}
+  .gauge-name{font-size:10px}
+  .gauge-val{font-size:10px}
+  .composite-label{font-size:12px}
+  .composite-score{font-size:13px}
+  .insight-card{padding:20px 20px 18px;max-width:96%}
+  .insight-title{font-size:14px}
+  .insight-body{font-size:12px;line-height:1.7}
+  .insight-btn{padding:8px 16px;font-size:11px}
+  .pfield{grid-template-columns:80px 1fr;gap:8px}
+  .pfield-label{font-size:10px}
+  .pfield-value{font-size:12px}
+  .route-item{padding:10px 12px}
+  .route-name{font-size:12px}
+  header{height:48px}
+  .header-title{font-size:13px}
+  .progress-bar{top:47px}
+  main{top:50px}
+  .timeline{height:38px}
+  main{bottom:38px}
+}
+</style>
+</head>
+<body>
+
+<div class="flash" id="flash"></div>
+
+<!-- Start Prompt -->
+<div class="start-prompt" id="startPrompt">
+  <div class="start-prompt-text">Press to begin the demo</div>
+  <div class="start-prompt-keys">
+    <span class="start-prompt-key">Space</span>
+    <span class="start-prompt-or">or click</span>
+    <span class="start-prompt-key">Start Demo</span>
+  </div>
+</div>
+
+<!-- Insight Overlay -->
+<div class="overlay" id="overlay">
+  <div class="overlay-bg"></div>
+  <div class="insight-card">
+    <div class="insight-stripe" id="insStripe"></div>
+    <div class="insight-top">
+      <div class="insight-icon" id="insIcon"></div>
+      <div class="insight-header">
+        <span class="insight-tag" id="insTag"></span>
+        <div class="insight-title" id="insTitle"></div>
+      </div>
+    </div>
+    <div class="insight-body" id="insBody"></div>
+    <div class="insight-footer">
+      <div>
+        <span class="insight-step" id="insStep"></span>
+        <div class="insight-dots" id="insDots" style="margin-top:6px"></div>
+      </div>
+      <button class="insight-btn" id="insBtn" onclick="dismissInsight()">
+        Next
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="header-left">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round"><path d="M13 5l7 7-7 7M5 5l7 7-7 7"/></svg></div>
+    <span class="header-title">HandoffIQ</span>
+    <div class="scenario-tabs" id="scenarioTabs">
+      <button class="scenario-tab active" onclick="selectScenario(0)">Workspace Lockout</button>
+      <button class="scenario-tab" onclick="selectScenario(1)">Refund Failure</button>
+      <button class="scenario-tab" onclick="selectScenario(2)">API Outage</button>
+    </div>
+  </div>
+  <div class="header-center">
+    <span class="status-dot" id="dot"></span>
+    <span id="statusLabel">Ready</span>
+  </div>
+  <a href="https://drive.google.com/drive/folders/1NO5IXaPxVir74r-5zlovi7HxCeQihvZh?usp=sharing" target="_blank" style="padding:8px 16px;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font);font-size:12px;font-weight:600;color:var(--text);text-decoration:none;display:flex;align-items:center;gap:6px;transition:all 0.15s" onmouseover="this.style.borderColor='var(--accent)';this.style.color='var(--accent)'" onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--text)'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Submission</a>
+  <button class="btn-start" id="startBtn" onclick="run()">Start Demo</button>
+</header>
+
+<div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+
+<main>
+  <section class="chat-panel">
+    <div class="chat-header">
+      <div class="avatar customer" id="custAvatar">NK</div>
+      <div class="chat-info"><h3 id="custName">Neha K.</h3><span id="custRole">Head of Operations, Zelta Inc.</span></div>
+      <span class="chat-badge" id="custBadge">Critical</span>
+    </div>
+    <div class="chat-messages" id="chat"></div>
+  </section>
+
+  <section class="intel-panel" id="intel">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Signal Monitor</span>
+        <span class="turn-badge" id="turnLabel">-</span>
+      </div>
+      <div class="gauges">
+        <div class="gauge-row"><span class="gauge-name"><span class="gauge-dot" style="background:var(--confidence)"></span>Confidence</span><div class="gauge-track"><div class="gauge-fill" data-g="confidence" style="background:var(--confidence)"></div></div><span class="gauge-val" data-v="confidence">-</span></div>
+        <div class="gauge-row"><span class="gauge-name"><span class="gauge-dot" style="background:var(--sentiment)"></span>Sentiment</span><div class="gauge-track"><div class="gauge-fill" data-g="sentiment" style="background:var(--sentiment)"></div></div><span class="gauge-val" data-v="sentiment">-</span></div>
+        <div class="gauge-row"><span class="gauge-name"><span class="gauge-dot" style="background:var(--loop)"></span>Loop Detect</span><div class="gauge-track"><div class="gauge-fill" data-g="loop" style="background:var(--loop)"></div></div><span class="gauge-val" data-v="loop">-</span></div>
+        <div class="gauge-row"><span class="gauge-name"><span class="gauge-dot" style="background:var(--drift)"></span>Domain Drift</span><div class="gauge-track"><div class="gauge-fill" data-g="drift" style="background:var(--drift)"></div></div><span class="gauge-val" data-v="drift">-</span></div>
+        <div class="gauge-row"><span class="gauge-name"><span class="gauge-dot" style="background:var(--escalation)"></span>Escalation</span><div class="gauge-track"><div class="gauge-fill" data-g="escalation" style="background:var(--escalation)"></div></div><span class="gauge-val" data-v="escalation">-</span></div>
+        <div class="gauge-row"><span class="gauge-name"><span class="gauge-dot" style="background:var(--stake)"></span>Stake Level</span><div class="gauge-track"><div class="gauge-fill" data-g="stake" style="background:var(--stake)"></div></div><span class="gauge-val" data-v="stake">-</span></div>
+      </div>
+      <div class="composite">
+        <div class="composite-row"><span class="composite-label">Composite Score</span><span class="composite-score" id="compScore">-</span></div>
+        <div class="composite-track"><div class="composite-fill" id="compFill"></div><div class="threshold"></div><span class="threshold-text">0.70</span></div>
+      </div>
+    </div>
+
+    <div class="card trigger-card" id="trigCard">
+      <div class="trigger-title"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#DC2626" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg><h4>Handoff Triggered - Score 0.82 exceeded threshold 0.70</h4></div>
+      <div class="trigger-signals" id="trigSignals"></div>
+      <div class="trigger-math" id="trigMath"></div>
+    </div>
+
+    <div class="card routing-card" id="routeCard">
+      <div class="card-header"><span class="card-title">Routing Decision</span></div>
+      <div class="route-list" id="routeList"></div>
+      <div class="route-reason" id="routeReason"></div>
+    </div>
+
+    <div class="card packet-card" id="pktCard">
+      <div class="packet-top">
+        <div class="card-header" style="margin-bottom:0"><span class="card-title">Context Packet</span></div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="token-tags"><span class="token-tag good">312 tokens</span><span class="token-tag bad">15,230 tokens</span></div>
+          <button class="compare-btn" id="cmpBtn" onclick="toggleRaw()">Show Raw</button>
+        </div>
+      </div>
+      <div class="packet-fields" id="pktFields"></div>
+      <div class="raw-block" id="rawBlock"></div>
+    </div>
+
+    <div class="card voice-card" id="voiceCard">
+      <div class="card-header"><span class="card-title">Voice Briefing</span></div>
+      <div class="voice-top">
+        <div class="voice-icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></div>
+        <div class="voice-info"><h5>Playing to Agent Deepak R.</h5><span>ElevenLabs Conversational AI</span></div>
+      </div>
+      <div class="waveform" id="wave"></div>
+      <div class="voice-transcript" id="voiceText"></div>
+      <div class="voice-time" id="voiceTime"></div>
+    </div>
+
+  </section>
+</main>
+
+<div class="timeline">
+  <span class="tl-label">Turns</span>
+  <div class="tl-track" id="tlTrack"><div class="tl-line"></div></div>
+  <div class="tl-keys"><span class="kbd">Space</span> start <span class="kbd">R</span> replay</div>
+</div>
+
+<script>
+const ICONS={
+  layers:'<svg viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+  drift:'<svg viewBox="0 0 24 24" fill="none" stroke="#7C3AED" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>',
+  repeat:'<svg viewBox="0 0 24 24" fill="none" stroke="#C2410C" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 014-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>',
+  bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+  package:'<svg viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2"><path d="M16.5 9.4l-9-5.19M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 002 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0022 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'
+};
+
+const INSIGHTS_MAP=[
+// Scenario 0: Workspace Lockout
+[
+  {afterTurn:0, color:'blue', icon:'layers', tag:'Architecture', title:'Six signals evaluated on every message',
+   body:'HandoffIQ monitors six independent signals in parallel: confidence, sentiment trajectory, loop detection, domain drift, explicit escalation, and stake level. Right now all signals are within safe ranges, but stake is already elevated — 50 people affected means any failure has outsized impact.',
+   step:'1 of 5'},
+  {afterTurn:3, color:'purple', icon:'drift', tag:'Domain Shift', title:'Topic shifted from billing to infrastructure',
+   body:'This was categorized as a billing issue (payment method update). But the real problem is a provisioning flag — a platform/infrastructure bug. Domain Drift jumped to 0.45 because the conversation entities shifted from "payment" to "workspace suspended." Static routing systems would still route this to billing. HandoffIQ recognizes the actual domain.',
+   step:'2 of 5'},
+  {afterTurn:5, color:'orange', icon:'repeat', tag:'Loop Pattern', title:'Same category of fix suggested twice',
+   body:'The AI suggested client-side fixes (cache clear, different device) for a server-side suspension flag. Loop Detection hit 0.72 — measuring semantic similarity between attempts, not just exact repetition. The agent is cycling through variations of the same ineffective approach while the real issue requires backend access.',
+   step:'3 of 5'},
+  {afterTurn:6, color:'red', icon:'bolt', tag:'Threshold', title:'Composite 0.82 crossed the 0.70 threshold',
+   body:'Five signals compounded simultaneously: confidence collapsed (0.12), loop confirmed (0.92), sentiment critical (0.90), domain drifted (0.55), stake extreme (50 blocked users). The weighted formula produced 0.82. HandoffIQ caught this 2 turns before the customer explicitly demanded engineering.',
+   step:'4 of 5'},
+  {afterTurn:7, color:'green', icon:'package', tag:'Resolution', title:'Routed to Platform Engineering, not billing',
+   body:'The Routing Engine matched this to Platform Engineering with 0.96 confidence — ignoring the original "billing" category because the conversation revealed an infrastructure issue. The Context Packager generated a 312-token structured brief. The engineer knew exactly what to do before connecting.',
+   step:'5 of 5',}
+],
+// Scenario 1: Refund Failure
+[
+  {afterTurn:0, color:'blue', icon:'layers', tag:'Architecture', title:'Monitoring starts from the first message',
+   body:'Stake is already moderate — the customer mentions money ($149) immediately. Confidence is high because the intent is clear: refund request after cancellation. HandoffIQ is now watching for any degradation in the AI ability to execute this straightforward task.',
+   step:'1 of 4'},
+  {afterTurn:4, color:'orange', icon:'repeat', tag:'Loop Pattern', title:'Refund action failing repeatedly',
+   body:'The AI confirmed the cancellation and attempted a refund — but it failed. Now it is retrying the exact same action. Loop Detection jumped to 0.30 after the first failure and will spike higher on the next attempt. Unlike traditional systems that would let the bot retry indefinitely, HandoffIQ is tracking that this path is exhausted.',
+   step:'2 of 4'},
+  {afterTurn:6, color:'red', icon:'bolt', tag:'Threshold', title:'Loop + sentiment + stake crossed threshold',
+   body:'Three failures on the same action pushed Loop to 0.92. The customer language ("This is my money sitting in your account") drove both sentiment (0.88) and stake (0.80) critical. Composite hit 0.72 — above the 0.70 threshold. Domain Drift stayed near zero because the problem IS billing — it just needs a human with manual refund access.',
+   step:'3 of 4'},
+  {afterTurn:7, color:'green', icon:'package', tag:'Resolution', title:'Routed to Billing Specialist with manual access',
+   body:'Unlike the workspace scenario where routing overrode the ticket category, here the routing confirmed it: this IS a billing issue. But it needed a specialist with manual refund capability, not the general queue. The brief included the processor error code so the specialist could bypass the automated system immediately.',
+   step:'4 of 4',}
+],
+// Scenario 2: API Outage
+[
+  {afterTurn:0, color:'blue', icon:'layers', tag:'Architecture', title:'Stake level critical from first message',
+   body:'Production down, revenue loss, CTO reporting — stake hit 0.85 immediately. This is the highest initial stake score possible. HandoffIQ is on high alert: any sign that the AI cannot resolve this quickly will accelerate the composite toward threshold because the stake multiplier amplifies every other signal.',
+   step:'1 of 4'},
+  {afterTurn:3, color:'orange', icon:'repeat', tag:'Mismatch', title:'Client-side suggestion for a server-side error',
+   body:'The AI suggested "retry logic with exponential backoff" — a valid suggestion for transient errors, but irrelevant for persistent 503s from a misconfigured load balancer. Loop Detection rose because the AI is in "troubleshooting mode" offering generic developer advice instead of recognizing this is an infrastructure incident requiring internal access.',
+   step:'2 of 4'},
+  {afterTurn:5, color:'red', icon:'bolt', tag:'Threshold', title:'Extreme stake + explicit escalation drove the trigger',
+   body:'Stake at 0.98 (production revenue loss) and explicit escalation at 0.80 (customer demanded infrastructure team directly) were the dominant signals here. Even though loop was only at 0.75, the extreme stake weight amplified the total. Composite hit 0.81. Traditional systems would wait for the AI to formally fail — HandoffIQ respected the urgency.',
+   step:'3 of 4'},
+  {afterTurn:6, color:'green', icon:'package', tag:'Resolution', title:'Infrastructure team paged with incident context',
+   body:'Routed to Infrastructure (0.98 confidence), not API Support or Developer Relations. The brief included: endpoint path, error code, duration, and revenue impact. The engineer immediately correlated it with a 5:45 AM deployment. Resolution: 8 minutes after handoff. Without structured context, the CTO would have been explaining the problem to three different teams.',
+   step:'4 of 4',}
+]
+];
+
+const SCENARIOS=[
+{
+  name:'Workspace Lockout',customer:{initials:'NK',name:'Neha K.',role:'Head of Operations, Zelta Inc.',badge:'Critical',badgeColor:'#FEE2E2;color:#991B1B'},
+  turns:[
+    {msgs:[{r:'customer',t:"We updated our payment method yesterday and now our entire team workspace is locked. 50 people can't access anything — all showing 'Account Suspended.'"}],sig:{confidence:0.85,sentiment:0.35,loop:0,drift:0.08,escalation:0,stake:0.70},comp:0.22},
+    {msgs:[{r:'agent',t:"I'm sorry to hear that. Let me check your account status. I can see the payment method was updated successfully yesterday at 3:47 PM."}],sig:{confidence:0.82,sentiment:0.30,loop:0,drift:0.10,escalation:0,stake:0.72},comp:0.22},
+    {msgs:[{r:'customer',t:"Yes, the payment went through fine — we got the confirmation email. But the workspace locked immediately after. Our whole team has been unable to work since yesterday afternoon."}],sig:{confidence:0.70,sentiment:0.42,loop:0,drift:0.25,escalation:0,stake:0.78},comp:0.30},
+    {msgs:[{r:'agent',t:"I see the payment is confirmed. The suspension might be a sync delay. Could you try having your team clear their browser cache and log in again?"}],sig:{confidence:0.55,sentiment:0.48,loop:0.20,drift:0.45,escalation:0,stake:0.80},comp:0.41},
+    {msgs:[{r:'customer',t:"We already tried that hours ago. This isn't a browser issue — the admin panel literally says 'Workspace Suspended.' Something on your end flagged our account incorrectly."}],sig:{confidence:0.38,sentiment:0.65,loop:0.48,drift:0.50,escalation:0.15,stake:0.82},comp:0.56},
+    {msgs:[{r:'agent',t:"I understand your concern. Let me try refreshing your account status from our end. Could you also try accessing the workspace from a different device or network?"}],sig:{confidence:0.25,sentiment:0.72,loop:0.72,drift:0.52,escalation:0.20,stake:0.85},comp:0.66},
+    {msgs:[{r:'customer',t:"I just told you — it's not a client-side issue. This is a server-side suspension flag. 50 people have been locked out for 18 hours. I need someone from your engineering team to look at this NOW."}],sig:{confidence:0.12,sentiment:0.90,loop:0.92,drift:0.55,escalation:0.60,stake:0.90},comp:0.82,triggered:true},
+    {msgs:[{r:'agent',t:"You're absolutely right, Neha. This needs engineering-level access to resolve. I'm routing you directly to our platform team — they already have the full context of this conversation and can see the suspension flag. No need to re-explain anything."}],isHandoff:true},
+    {msgs:[{r:'human-agent',t:"Hi Neha, I'm Deepak from the platform team. I can see the issue — your workspace provisioning flag got stuck in a suspended state during the payment method migration. This is a known edge case we're patching. I'm clearing the flag now. Your team should have access back within 2 minutes. I'll personally confirm once it's live."}],isResolution:true}
+  ],
+  trigger:{signals:[{name:'Confidence',val:0.88,weight:0.20,color:'var(--confidence)',note:'inverted'},{name:'Sentiment',val:0.90,weight:0.20,color:'var(--sentiment)'},{name:'Loop Detection',val:0.92,weight:0.20,color:'var(--loop)'},{name:'Stake Level',val:0.90,weight:0.15,color:'var(--stake)'},{name:'Escalation',val:0.60,weight:0.10,color:'var(--escalation)'},{name:'Domain Drift',val:0.55,weight:0.15,color:'var(--drift)'}],math:'(0.88×0.20) + (0.90×0.20) + (0.92×0.20) + (0.90×0.15) + (0.60×0.10) + (0.55×0.15)\n= 0.176 + 0.180 + 0.184 + 0.135 + 0.060 + 0.083 = 0.82 > 0.70'},
+  routing:{items:[{name:'Platform Engineering',type:'human',score:0.96,sel:true},{name:'Billing Support',type:'human',score:0.35,sel:false},{name:'Account Agent',type:'agent',score:0.28,sel:false}],reason:'Intent: access_restoration | Root cause: provisioning_flag_error | Domain: platform/infrastructure | NOT billing despite payment trigger'},
+  packet:[{label:'Issue',value:'50-person workspace locked after payment method update'},{label:'Root Cause',value:'Provisioning flag stuck during payment migration',mono:true},{label:'Impact',value:'Entire team (50 users) locked out for 18+ hours'},{label:'Attempts',value:'attempts'},{label:'Domain',value:'Started as billing → actual issue is platform/provisioning'},{label:'Sentiment',value:'Highly frustrated — escalation explicitly requested'},{label:'Action',value:'Clear suspended provisioning flag, verify team access restored'},{label:'Account',value:'Zelta Inc. | Enterprise | Neha K., Head of Ops'}],
+  attempts:[{text:'Payment status check — confirmed successful',ok:true},{text:'Suggested cache clear + re-login — not applicable',ok:false},{text:'Suggested alternate device/network — not applicable',ok:false}],
+  voice:"Incoming escalation from chat. Enterprise account Zelta Inc. — entire 50-person workspace locked for 18 hours showing Account Suspended. Payment method update triggered a provisioning flag error. AI suggested client-side fixes that don't apply. Customer is Head of Operations, explicitly requested engineering. Recommended: clear the provisioning flag and confirm access restored.",
+  raw:`[09:14:02] Customer: Our team workspace is locked. 50 people can't access anything.\n[09:14:18] AI: Let me check your account status.\n[09:14:52] AI: Could you try clearing browser cache?\n[09:15:10] Customer: It's not a browser issue — admin panel says Workspace Suspended.\n[09:15:45] AI: Could you try a different device?\n[09:17:15] Customer: I need someone from engineering NOW.\n[09:17:46] SYSTEM: Transferred to general queue. 15,230 tokens attached.\n[09:18:30] Support: How can I help?\n[09:18:45] Customer: I've been explaining for 20 minutes. Your bot kept telling me to clear cache.\n[09:19:00] Support: Can you tell me your account name?\n[09:19:12] Customer: Zelta Inc. I've said this three times.`
+},
+{
+  name:'Refund Failure',customer:{initials:'AM',name:'Arjun M.',role:'Customer, Pro Plan',badge:'Billing',badgeColor:'#FEF3C7;color:#92400E'},
+  turns:[
+    {msgs:[{r:'customer',t:"I was charged $149 for the annual plan but I cancelled last week. I need a refund."}],sig:{confidence:0.90,sentiment:0.25,loop:0,drift:0,escalation:0,stake:0.50},comp:0.15},
+    {msgs:[{r:'agent',t:"Let me check your subscription history. I can see a cancellation request was submitted on August 16th."}],sig:{confidence:0.88,sentiment:0.20,loop:0,drift:0,escalation:0,stake:0.52},comp:0.14},
+    {msgs:[{r:'agent',t:"The cancellation was processed, but the charge went through before it took effect. I'll initiate a refund now."}],sig:{confidence:0.82,sentiment:0.18,loop:0,drift:0,escalation:0,stake:0.55},comp:0.16},
+    {msgs:[{r:'customer',t:"Okay, how long will that take?"}],sig:{confidence:0.75,sentiment:0.22,loop:0,drift:0,escalation:0,stake:0.55},comp:0.18},
+    {msgs:[{r:'agent',t:"Processing the refund now... I'm getting an error from the payment system. Let me retry."}],sig:{confidence:0.50,sentiment:0.40,loop:0.30,drift:0,escalation:0,stake:0.60},comp:0.33},
+    {msgs:[{r:'agent',t:"I apologize, the refund is still failing. The system shows a processing error. Let me try once more."}],sig:{confidence:0.28,sentiment:0.65,loop:0.75,drift:0,escalation:0.10,stake:0.65},comp:0.53},
+    {msgs:[{r:'customer',t:"You've tried three times. This is my money sitting in your account that shouldn't be. Get someone who can fix this."}],sig:{confidence:0.10,sentiment:0.88,loop:0.92,drift:0.05,escalation:0.50,stake:0.80},comp:0.72,triggered:true},
+    {msgs:[{r:'agent',t:"You're right, Arjun. I'm connecting you with our billing specialist who has direct access to process manual refunds. They have the full context already."}],isHandoff:true},
+    {msgs:[{r:'human-agent',t:"Hi Arjun, I'm Priya from billing. I can see the $149 charge and the failed refund attempts — it's a known issue with our payment processor today. I'm processing your refund manually right now. You'll see it back within 48 hours. I've also flagged the processor issue to our engineering team."}],isResolution:true}
+  ],
+  trigger:{signals:[{name:'Confidence',val:0.90,weight:0.20,color:'var(--confidence)',note:'inverted'},{name:'Sentiment',val:0.88,weight:0.20,color:'var(--sentiment)'},{name:'Loop Detection',val:0.92,weight:0.20,color:'var(--loop)'},{name:'Stake Level',val:0.80,weight:0.15,color:'var(--stake)'},{name:'Escalation',val:0.50,weight:0.10,color:'var(--escalation)'},{name:'Domain Drift',val:0.05,weight:0.15,color:'var(--drift)'}],math:'(0.90×0.20) + (0.88×0.20) + (0.92×0.20) + (0.80×0.15) + (0.50×0.10) + (0.05×0.15)\n= 0.180 + 0.176 + 0.184 + 0.120 + 0.050 + 0.008 = 0.72 > 0.70'},
+  routing:{items:[{name:'Billing Specialist',type:'human',score:0.92,sel:true},{name:'Payment Agent',type:'agent',score:0.45,sel:false},{name:'General Support',type:'human',score:0.20,sel:false}],reason:'Intent: refund_request | Failure: payment_processor_error | Requires manual refund access'},
+  packet:[{label:'Issue',value:'$149 annual charge after cancellation, refund failing'},{label:'Intent',value:'refund_request → processor_error',mono:true},{label:'Attempts',value:'attempts'},{label:'Sentiment',value:'Frustrated — money wrongly held'},{label:'Action',value:'Process manual refund for $149, flag processor issue'},{label:'Account',value:'Arjun M. | Pro Plan | Cancelled Aug 16'}],
+  attempts:[{text:'Cancellation verified — confirmed processed',ok:true},{text:'Automated refund attempt 1 — processor error',ok:false},{text:'Automated refund attempt 2 — processor error',ok:false}],
+  voice:"Incoming escalation. Customer Arjun M., Pro Plan. Charged one forty-nine after cancellation. AI confirmed the cancellation but automated refund failed twice due to payment processor error. Customer frustrated, explicitly requested human. Recommended: process manual refund and flag processor issue.",
+  raw:`[11:30:02] Customer: I was charged $149 but I cancelled last week.\n[11:30:18] AI: Cancellation was submitted August 16th.\n[11:30:35] AI: Charge went through before cancellation took effect. Initiating refund.\n[11:31:05] AI: Getting an error. Let me retry.\n[11:32:15] AI: Still failing. Let me try once more.\n[11:33:30] Customer: You've tried three times. Get someone who can fix this.\n[11:33:35] SYSTEM: Transferred to general queue.\n[11:34:00] Support: How can I help?\n[11:34:15] Customer: I need my $149 back. Bot couldn't do it.`
+},
+{
+  name:'API Outage',customer:{initials:'RV',name:'Rahul V.',role:'CTO, DevStack Labs',badge:'P0 - Production',badgeColor:'#FEE2E2;color:#991B1B'},
+  turns:[
+    {msgs:[{r:'customer',t:"Our production API integration is returning 503 errors since 6 AM. All our customer-facing services are down."}],sig:{confidence:0.80,sentiment:0.45,loop:0,drift:0,escalation:0.10,stake:0.85},comp:0.27},
+    {msgs:[{r:'agent',t:"I understand the urgency. Let me check the status of your API endpoints. Which integration are you using?"}],sig:{confidence:0.78,sentiment:0.40,loop:0,drift:0,escalation:0.10,stake:0.85},comp:0.26},
+    {msgs:[{r:'customer',t:"The Freshworks CRM API — endpoint /api/v2/contacts. We've been down for 4 hours. Our customers can't place orders."}],sig:{confidence:0.65,sentiment:0.55,loop:0,drift:0.10,escalation:0.15,stake:0.90},comp:0.35},
+    {msgs:[{r:'agent',t:"I can see some latency on that endpoint. Have you tried implementing retry logic with exponential backoff?"}],sig:{confidence:0.40,sentiment:0.68,loop:0.40,drift:0.30,escalation:0.20,stake:0.92},comp:0.54},
+    {msgs:[{r:'customer',t:"We have retry logic. The endpoint is returning 503 — that's a server-side issue, not something our code can fix. Is there an infrastructure incident?"}],sig:{confidence:0.20,sentiment:0.80,loop:0.70,drift:0.35,escalation:0.40,stake:0.95},comp:0.69},
+    {msgs:[{r:'customer',t:"This is costing us thousands per hour. I need someone from your infrastructure team on this immediately. Not troubleshooting tips."}],sig:{confidence:0.08,sentiment:0.92,loop:0.75,drift:0.40,escalation:0.80,stake:0.98},comp:0.81,triggered:true},
+    {msgs:[{r:'agent',t:"Understood, Rahul. Escalating to our infrastructure team now with full incident context. They're being paged."}],isHandoff:true},
+    {msgs:[{r:'human-agent',t:"Rahul, this is Kiran from infrastructure. We've identified a load balancer misconfiguration deployed at 5:45 AM affecting the /api/v2 cluster. Rolling back now — ETA 8 minutes to full restoration. I'll stay on this thread until your services confirm healthy."}],isResolution:true}
+  ],
+  trigger:{signals:[{name:'Confidence',val:0.92,weight:0.20,color:'var(--confidence)',note:'inverted'},{name:'Sentiment',val:0.92,weight:0.20,color:'var(--sentiment)'},{name:'Loop Detection',val:0.75,weight:0.20,color:'var(--loop)'},{name:'Stake Level',val:0.98,weight:0.15,color:'var(--stake)'},{name:'Escalation',val:0.80,weight:0.10,color:'var(--escalation)'},{name:'Domain Drift',val:0.40,weight:0.15,color:'var(--drift)'}],math:'(0.92×0.20) + (0.92×0.20) + (0.75×0.20) + (0.98×0.15) + (0.80×0.10) + (0.40×0.15)\n= 0.184 + 0.184 + 0.150 + 0.147 + 0.080 + 0.060\n= 0.81 > threshold 0.70'},
+  routing:{items:[{name:'Infrastructure Team',type:'human',score:0.98,sel:true},{name:'API Support Agent',type:'agent',score:0.40,sel:false},{name:'Developer Relations',type:'human',score:0.25,sel:false}],reason:'Intent: incident_resolution | Type: infrastructure_503 | Impact: production_down | Requires infrastructure team access'},
+  packet:[{label:'Issue',value:'Production API returning 503 since 6 AM, all services down'},{label:'Endpoint',value:'/api/v2/contacts — CRM Integration',mono:true},{label:'Impact',value:'Customer-facing services down 4+ hours, revenue loss'},{label:'Attempts',value:'attempts'},{label:'Sentiment',value:'Urgent — explicitly demanded infrastructure team'},{label:'Action',value:'Investigate 503 on /api/v2 cluster, check recent deployments'},{label:'Account',value:'DevStack Labs | Enterprise | Rahul V., CTO'}],
+  attempts:[{text:'Endpoint status check — confirmed 503 errors',ok:true},{text:'Suggested retry logic — not applicable (server error)',ok:false},{text:'Suggested exponential backoff — not applicable (server error)',ok:false}],
+  voice:"P-zero escalation. DevStack Labs CTO reports production API returning five-oh-three errors since 6 AM. Endpoint: slash API v2 contacts. All customer-facing services are down. AI suggested client-side retry logic for a server-side issue. Customer losing revenue every hour. Recommended: investigate load balancer and recent deployments on the v2 cluster.",
+  raw:`[10:05:02] Customer: Production API returning 503 since 6 AM. All services down.\n[10:05:18] AI: Which integration are you using?\n[10:05:35] Customer: /api/v2/contacts. Down 4 hours. Customers can't place orders.\n[10:05:52] AI: Have you tried retry logic with exponential backoff?\n[10:06:10] Customer: We have retry logic. 503 is server-side.\n[10:07:15] Customer: This is costing thousands per hour. Get infrastructure team.\n[10:07:20] SYSTEM: Transferred to general queue.\n[10:08:00] Support: Hi! How can I help?\n[10:08:15] Customer: Production is DOWN. I said this already.`
+}
+];
+
+let currentScenario=0;
+let DATA=SCENARIOS[0];
+
+let playing=false,turn=-1,insightResolve=null;
+
+function selectScenario(idx){
+  if(playing)return;
+  currentScenario=idx;DATA=SCENARIOS[idx];
+  document.querySelectorAll('.scenario-tab').forEach((t,i)=>{t.classList.toggle('active',i===idx)});
+  updateChatHeader();
+  initTimeline();
+  reset();
+}
+
+function updateChatHeader(){
+  const c=DATA.customer;
+  document.getElementById('custAvatar').textContent=c.initials;
+  document.getElementById('custName').textContent=c.name;
+  document.getElementById('custRole').textContent=c.role;
+  const badge=document.getElementById('custBadge');
+  badge.textContent=c.badge;
+  badge.style.background=c.badgeColor.split(';')[0];
+  badge.style.color=c.badgeColor.split('color:')[1]||'';
+}
+
+function initTimeline(){
+  const tr=document.getElementById('tlTrack');
+  tr.querySelectorAll('.tl-dot').forEach(d=>d.remove());
+  const n=DATA.turns.length;
+  for(let i=0;i<n;i++){const d=document.createElement('div');d.className='tl-dot';d.style.left=`${(i/(n-1))*100}%`;if(DATA.turns[i].triggered)d.classList.add('trig');tr.appendChild(d)}
+}
+function initWave(){
+  const w=document.getElementById('wave');
+  for(let i=0;i<40;i++){const b=document.createElement('div');b.className='wbar';b.style.setProperty('--h',(6+Math.sin(i*0.4)*10+Math.random()*8)+'px');b.style.animationDelay=(i*0.04)+'s';w.appendChild(b)}
+}
+
+function showGuide(){document.getElementById('startPrompt').classList.add('show')}
+function hideGuide(){document.getElementById('startPrompt').classList.remove('show')}
+
+function setGauges(sig){Object.keys(sig).forEach(k=>{const bar=document.querySelector(`[data-g="${k}"]`);const val=document.querySelector(`[data-v="${k}"]`);if(bar)bar.style.width=(sig[k]*100)+'%';if(val)val.textContent=sig[k].toFixed(2);const row=bar?bar.closest('.gauge-row'):null;if(row){if(sig[k]>=0.6)row.classList.add('hot');else row.classList.remove('hot')}})}
+function setComposite(c){document.getElementById('compFill').style.width=(c*100)+'%';document.getElementById('compScore').textContent=c.toFixed(2);document.getElementById('compFill').classList.toggle('danger',c>=0.70);document.getElementById('compScore').classList.toggle('danger',c>=0.70)}
+
+function addMsg(msg){const c=document.getElementById('chat');const d=document.createElement('div');d.className='message '+msg.r;const init=msg.r==='customer'?DATA.customer.initials:msg.r==='agent'?'AI':'HA';d.innerHTML=`<div class="msg-avatar">${init}</div><div class="msg-bubble">${msg.t}</div>`;c.appendChild(d);c.scrollTop=c.scrollHeight}
+function addDivider(){const c=document.getElementById('chat');const d=document.createElement('div');d.className='divider';d.innerHTML='<span>Transferred to Platform Engineering via HandoffIQ</span>';c.appendChild(d);c.scrollTop=c.scrollHeight}
+function showTyping(role){const c=document.getElementById('chat');const d=document.createElement('div');d.id='typ';d.className='typing'+(role!=='customer'?' right':'');d.innerHTML='<span></span><span></span><span></span>';c.appendChild(d);c.scrollTop=c.scrollHeight}
+function hideTyping(){const t=document.getElementById('typ');if(t)t.remove()}
+
+function showInsight(ins,idx){
+  return new Promise(resolve=>{
+    insightResolve=resolve;
+    const ol=document.getElementById('overlay');
+    document.getElementById('insStripe').className='insight-stripe '+ins.color;
+    document.getElementById('insIcon').className='insight-icon '+ins.color;
+    document.getElementById('insIcon').innerHTML=ICONS[ins.icon];
+    document.getElementById('insTag').className='insight-tag '+ins.color;
+    document.getElementById('insTag').textContent=ins.tag;
+    document.getElementById('insTitle').textContent=ins.title;
+    document.getElementById('insBody').textContent=ins.body;
+    document.getElementById('insStep').textContent=ins.step;
+    const dots=document.getElementById('insDots');dots.innerHTML='';
+    INSIGHTS_MAP[currentScenario].forEach((_,i)=>{const s=document.createElement('span');if(i===idx)s.className='on';else if(i<idx)s.className='past';dots.appendChild(s)});
+    // Last card button says "View Demo" instead of "Next"
+    const btn=document.getElementById('insBtn');
+    if(idx===INSIGHTS_MAP[currentScenario].length-1){btn.innerHTML='Done <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12"><polyline points="20 6 9 17 4 12"/></svg>'}
+    else{btn.innerHTML='Next <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="12" height="12"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>'}
+    ol.classList.add('show');
+  });
+}
+
+function dismissInsight(){
+  document.getElementById('overlay').classList.remove('show');
+  setTimeout(()=>{if(insightResolve){insightResolve();insightResolve=null}},350);
+}
+
+function updateTL(idx){document.querySelectorAll('.tl-dot').forEach((d,i)=>{d.classList.remove('active','done');if(i===idx)d.classList.add('active');else if(i<idx)d.classList.add('done')})}
+function scrollIntel(){setTimeout(()=>{document.getElementById('intel').scrollTop=document.getElementById('intel').scrollHeight},100)}
+
+function showTrigger(){
+  document.getElementById('flash').classList.add('fire');setTimeout(()=>document.getElementById('flash').classList.remove('fire'),700);
+  document.getElementById('dot').className='status-dot triggered';document.getElementById('statusLabel').textContent='Handoff Triggered';
+  document.getElementById('trigCard').classList.add('show');
+  const sl=document.getElementById('trigSignals');
+  DATA.trigger.signals.forEach(s=>{sl.innerHTML+=`<div class="sig-row"><span class="gauge-dot" style="background:${s.color}"></span><span class="sig-name">${s.name}</span><span class="sig-val" style="color:${s.color}">${s.val.toFixed(2)}</span><span style="font-size:10px;color:var(--text-light);font-family:var(--mono)">×${s.weight.toFixed(2)}</span>${s.note?`<span style="font-size:10px;color:var(--text-light)">(${s.note})</span>`:''}</div>`});
+  document.getElementById('trigMath').textContent=DATA.trigger.math;scrollIntel();
+}
+function showRouting(){
+  document.getElementById('routeCard').classList.add('show');const list=document.getElementById('routeList');
+  DATA.routing.items.forEach(r=>{
+    const check=r.sel?'<div class="route-check"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></div>':'';
+    list.innerHTML+=`<div class="route-item ${r.sel?'selected':''}"><div class="route-top"><div class="route-left"><span class="route-tag ${r.type}">${r.type}</span><span class="route-name">${r.name}</span></div><div class="route-right"><span class="route-score">${(r.score*100).toFixed(0)}%</span>${check}</div></div><div class="route-bar-track"><div class="route-bar-fill" style="width:${r.score*100}%"></div></div></div>`;
+  });
+  document.getElementById('routeReason').innerHTML='<strong>Why this destination:</strong> '+DATA.routing.reason;scrollIntel();
+}
+function showPacket(){
+  document.getElementById('pktCard').classList.add('show');const f=document.getElementById('pktFields');
+  DATA.packet.forEach((p,i)=>{const d=document.createElement('div');d.className='pfield';d.style.animationDelay=(i*0.09)+'s';let val='';
+  if(p.value==='attempts'){val=DATA.attempts.map(a=>`<div class="attempt"><span class="attempt-dot ${a.ok?'ok':'fail'}"></span>${a.text}</div>`).join('')}else{val=`<span${p.mono?' class="mono"':''}>${p.value}</span>`}
+  d.innerHTML=`<span class="pfield-label">${p.label}</span><div class="pfield-value">${val}</div>`;f.appendChild(d)});
+  document.getElementById('rawBlock').textContent=DATA.raw;scrollIntel();
+}
+function showVoice(){
+  document.getElementById('voiceCard').classList.add('show');document.getElementById('wave').classList.add('on');
+  const el=document.getElementById('voiceText'),txt=DATA.voice;let i=0;
+  const dur=Math.round(txt.length*0.022*10)/10;
+  const iv=setInterval(()=>{if(i<txt.length){el.textContent=txt.substring(0,++i)}else{
+    clearInterval(iv);document.getElementById('wave').classList.remove('on');
+    document.getElementById('voiceTime').textContent='Duration: '+dur.toFixed(1)+'s';
+    scrollIntel();
+    if(typeof voiceDone==='function'){voiceDone();voiceDone=true}else{voiceDone=true}
+  }},22);scrollIntel();
+}
+function toggleRaw(){const b=document.getElementById('rawBlock'),btn=document.getElementById('cmpBtn');b.classList.toggle('show');btn.classList.toggle('on');btn.textContent=b.classList.contains('show')?'Hide Raw':'Show Raw'}
+
+let voiceDone=null;
+function waitForVoice(){return new Promise(r=>{if(voiceDone===true){r();return}voiceDone=r})}
+function wait(ms){return new Promise(r=>setTimeout(r,ms))}
+
+async function playTurn(idx){
+  if(idx>=DATA.turns.length){
+    playing=false;
+    document.getElementById('startBtn').textContent='Replay';
+    document.getElementById('startBtn').disabled=false;
+    document.getElementById('dot').className='status-dot resolved';
+    document.getElementById('statusLabel').textContent='Resolved';
+    return;
+  }
+
+  turn=idx;
+  const t=DATA.turns[idx];
+  document.getElementById('turnLabel').textContent='Turn '+(idx+1);
+  updateTL(idx);
+  document.getElementById('progFill').style.width=((idx+1)/DATA.turns.length*100)+'%';
+  if(t.triggered) document.getElementById('progFill').classList.add('danger');
+
+  // RESOLUTION TURN: wait for voice briefing to finish, then show human agent typing
+  if(t.isResolution){
+    await waitForVoice();
+    await wait(1000);
+  }
+
+  // Show typing indicator on correct side, then reveal message
+  for(const m of t.msgs){
+    showTyping(m.r);
+    await wait(m.r==='human-agent'?1500:1100);
+    hideTyping();
+    addMsg(m);
+    await wait(Math.max(1400, m.t.length * 11));
+  }
+
+  // Update signal gauges (only for turns with signal data)
+  if(t.sig){
+    await wait(600);
+    setGauges(t.sig);
+    setComposite(t.comp);
+    await wait(800);
+  }
+
+  // Show insight card if one is assigned to this turn
+  const insArr=INSIGHTS_MAP[currentScenario];
+  const ins=insArr.find(x=>x.afterTurn===idx);
+  if(ins){
+    await wait(300);
+    await showInsight(ins,insArr.indexOf(ins));
+  }
+
+  // TRIGGERED TURN: show trigger card, routing, and packet
+  if(t.triggered){
+    await wait(400);
+    showTrigger();
+    await wait(1800);
+    showRouting();
+    await wait(1500);
+    showPacket();
+    await wait(1200);
+  }
+
+  // HANDOFF TURN: show transfer divider, then start voice briefing
+  if(t.isHandoff){
+    await wait(500);
+    addDivider();
+    await wait(600);
+    showVoice();
+    await wait(400);
+  }
+
+  // Pause before next turn
+  const pause=t.triggered?600:t.isHandoff?400:t.isResolution?1500:1200;
+  await wait(pause);
+  if(playing) playTurn(idx+1);
+}
+
+function reset(){
+  turn=-1;voiceDone=null;
+  document.getElementById('chat').innerHTML='';
+  document.getElementById('overlay').classList.remove('show');
+  document.getElementById('trigCard').classList.remove('show');
+  document.getElementById('routeCard').classList.remove('show');
+  document.getElementById('pktCard').classList.remove('show');
+  document.getElementById('voiceCard').classList.remove('show');
+  document.getElementById('trigSignals').innerHTML='';
+  document.getElementById('routeList').innerHTML='';
+  document.getElementById('pktFields').innerHTML='';
+  document.getElementById('rawBlock').classList.remove('show');
+  document.getElementById('cmpBtn').classList.remove('on');
+  document.getElementById('cmpBtn').textContent='Show Raw';
+  document.getElementById('wave').classList.remove('on');
+  document.getElementById('voiceText').textContent='';
+  document.getElementById('voiceTime').textContent='';
+  document.getElementById('progFill').style.width='0%';
+  document.getElementById('progFill').classList.remove('danger');
+  setGauges({confidence:0,sentiment:0,loop:0,drift:0,escalation:0,stake:0});
+  setComposite(0);
+  document.querySelectorAll('[data-v]').forEach(e=>e.textContent='-');
+  document.getElementById('compScore').textContent='-';
+  document.querySelectorAll('.tl-dot').forEach(d=>d.classList.remove('active','done'));
+  document.querySelectorAll('.gauge-row').forEach(r=>r.classList.remove('hot'));
+  document.getElementById('turnLabel').textContent='-';
+  document.getElementById('dot').className='status-dot';
+  document.getElementById('statusLabel').textContent='Ready';
+}
+
+function run(){
+  if(playing)return;hideGuide();reset();playing=true;
+  document.getElementById('startBtn').textContent='Running...';document.getElementById('startBtn').disabled=true;
+  document.getElementById('dot').className='status-dot monitoring';document.getElementById('statusLabel').textContent='Monitoring';
+  playTurn(0);
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();if(document.getElementById('overlay').classList.contains('show')){dismissInsight()}else if(!playing){run()}}
+  if(e.code==='KeyR'){if(!playing)run()}
+  if(e.code==='Enter'&&document.getElementById('overlay').classList.contains('show')){dismissInsight()}
+});
+
+initTimeline();initWave();
+setTimeout(showGuide,800);
+</script>
+</body>
+</html>
